@@ -121,7 +121,11 @@ def score_frame(preds: pd.DataFrame, test: pd.DataFrame) -> pd.DataFrame:
     df = test.merge(preds[["accession_number", "output"]], on="accession_number", how="left")
     scored = pd.DataFrame([score_one(o if isinstance(o, str) else None, t)
                            for o, t in zip(df["output"], df["target"])], index=df.index)
-    return pd.concat([df.drop(columns=["prompt"], errors="ignore"), scored], axis=1)
+    # Context columns that share a name with a score column (the split's fiscal_period label)
+    # are kept as label_<name>, so every score column name is unique.
+    context = df.drop(columns=["prompt"], errors="ignore")
+    context = context.rename(columns={c: f"label_{c}" for c in context.columns if c in scored.columns})
+    return pd.concat([context, scored], axis=1)
 
 
 def _bootstrap(values: np.ndarray, n_boot: int, seed: int) -> tuple[float, float]:

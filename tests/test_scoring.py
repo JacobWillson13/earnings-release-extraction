@@ -42,11 +42,14 @@ def test_score_one_record_and_invalid():
 
 
 def test_summarize_and_compare():
-    test = pd.DataFrame({"accession_number": ["a", "b"], "target": [GOLD, GOLD], "prompt": ["x", "y"]})
+    # Same context columns as the real test split; fiscal_period there is the label ("Q2").
+    test = pd.DataFrame({"accession_number": ["a", "b"], "target": [GOLD, GOLD], "prompt": ["x", "y"],
+                         "fiscal_period": ["Q2", "Q2"], "cik": ["1", "2"]})
     good = json.dumps({"period_end": "2026-03-28", "fiscal_period": "Q2", "currency": "USD",
                        "revenue": 2512000000, "net_income": -12412000, "diluted_eps": -0.42})
     a = scoring.score_frame(pd.DataFrame({"accession_number": ["a"], "output": [good]}), test)
     b = scoring.score_frame(pd.DataFrame({"accession_number": ["a", "b"], "output": [good, good]}), test)
+    assert list(a.columns).count("fiscal_period") == 1 and (a["label_fiscal_period"] == "Q2").all()
     assert scoring.summarize(a)["record"]["mean"] == 0.5               # missing prediction = wrong
     assert scoring.summarize(b)["record"]["mean"] == 1.0
     c = scoring.compare(a, b)
