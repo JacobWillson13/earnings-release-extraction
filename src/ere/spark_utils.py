@@ -40,6 +40,9 @@ def write_parquet(df, url: str, work_dir: str, partition_by: list[str] | None = 
         local = _staging(work_dir, url) + "-out"
         shutil.rmtree(local, ignore_errors=True)
         writer.parquet(local)
+        # Overwrite means overwrite: clear the destination first. Uploading on top of an
+        # earlier write would leave its part files in place and duplicate every row.
+        storage.remove_dir(url)
         storage.put_dir(local, url)
         shutil.rmtree(local, ignore_errors=True)
     else:

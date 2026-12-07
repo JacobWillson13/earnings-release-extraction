@@ -144,3 +144,66 @@ If short on time, add `--no-near-dup` (cut rule).
 The code was tested against fixture files that mirror EDGAR's formats, but the build machine
 could not reach SEC or GCS. Steps 2 to 4 above are the real-world check: if the smoke test in
 step 4 produces `ok` exhibits in your bucket, the crawl is ready to run overnight.
+
+## Day 3: baseline, training environment, smoke tests (Corsair, RTX 3090)
+
+One GPU job at a time. Run everything from the repo folder so `.env` is picked up.
+
+### 1. Regex baseline (main venv, about a minute)
+
+```bash
+cd ~/earnings-release-extraction
+uv run ere-eval predict --system regex --name regex
+uv run ere-eval score regex
+```
+
+This is the first look at the scorer on real data. Expect a low record accuracy; the point is
+the number the model has to beat.
+
+### 2. Training environment (separate venv; about 10 minutes)
+
+Unsloth pins its own torch/transformers stack, so it gets its own venv instead of the
+pipeline's.
+
+```bash
+uv venv ~/ere-train --python 3.12
+source ~/ere-train/bin/activate
+uv pip install unsloth
+uv pip install -e ~/earnings-release-extraction
+python -c "import torch; print(torch.__version__, torch.cuda.is_available(), torch.cuda.get_device_name(0))"
+```
+
+If a model download asks for a token: `hf auth login` (read token from huggingface.co/settings/tokens).
+
+### 3. Base model smoke test (20 test records, a few minutes including the download)
+
+```bash
+cd ~/earnings-release-extraction && source ~/ere-train/bin/activate
+ere-eval predict --system hf --name base-smoke --limit 20 --batch-size 4
+ere-eval score base-smoke --limit 20
+```
+
+### 4. Training smoke test (20 optimizer steps)
+
+```bash
+ere-train --n 1000 --name smoke --max-steps 20 2>&1 | tee ~/train-smoke.log
+```
+
+In a second terminal: `watch -n 2 nvidia-smi` for VRAM. Check in the log: the `data:` line
+(token lengths, how many examples were too long), the loss falling, and seconds per step.
+Those set the batch size and how long the 1k/4k/16k runs will take.
+
+### 5. Full runs (after the smoke tests look right)
+
+```bash
+ere-eval predict --system hf --name base-e4b --batch-size 4 2>&1 | tee ~/eval-base.log
+ere-train --n 1000  --name lora-1k  2>&1 | tee ~/train-1k.log
+ere-train --n 4000  --name lora-4k  2>&1 | tee ~/train-4k.log
+ere-train --n 16000 --name lora-16k 2>&1 | tee ~/train-16k.log
+ere-eval predict --system hf --name lora-1k  --adapter gs://jw-ere-dsa508/ere/models/lora-1k/adapter
+ere-eval predict --system hf --name lora-4k  --adapter gs://jw-ere-dsa508/ere/models/lora-4k/adapter
+ere-eval predict --system hf --name lora-16k --adapter gs://jw-ere-dsa508/ere/models/lora-16k/adapter
+ere-eval score regex base-e4b lora-1k lora-4k lora-16k
+```
+
+`predict` resumes if interrupted: rerun the same command.

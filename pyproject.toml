@@ -19,6 +19,7 @@ dependencies = [
 
 [project.optional-dependencies]
 spark = ["pyspark>=3.5"]
+gemini = ["google-genai>=1.0"]
 dev = ["pytest>=8"]
 
 [project.scripts]
@@ -30,6 +31,8 @@ ere-pack-raw = "ere.pack_raw:main"
 ere-curate = "ere.curate:main"
 ere-split = "ere.split:main"
 ere-flatten-facts = "ere.flatten_facts:main"
+ere-eval = "ere.evaluate:main"
+ere-train = "ere.train:main"
 
 [build-system]
 requires = ["hatchling"]
