@@ -65,10 +65,10 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--max-steps", type=int, default=-1, help="smoke test: stop after this many steps")
     args = p.parse_args(argv)
 
-    from datasets import Dataset
-    from trl import SFTConfig, SFTTrainer
     from unsloth import FastModel
     from unsloth.chat_templates import get_chat_template, train_on_responses_only
+    from datasets import Dataset
+    from trl import SFTConfig, SFTTrainer
 
     s = load_settings(require_user_agent=False)
     out_dir = os.path.join(args.runs_dir, args.name)
@@ -111,13 +111,14 @@ def main(argv: list[str] | None = None) -> None:
         per_device_train_batch_size=args.batch_size, gradient_accumulation_steps=args.grad_accum,
         per_device_eval_batch_size=args.batch_size,
         num_train_epochs=args.epochs, max_steps=args.max_steps,
-        learning_rate=args.lr, warmup_ratio=0.03, lr_scheduler_type="linear",
+        learning_rate=args.lr, lr_scheduler_type="linear",
         optim="adamw_8bit", weight_decay=0.001, seed=SEED,
         logging_steps=5, eval_strategy="steps", eval_steps=max(10, steps // 10),
         save_strategy="no", output_dir=os.path.join(out_dir, "checkpoints"), report_to="none")
-    # TRL renamed max_seq_length to max_length; set whichever this version has.
+    # TRL/Transformers 5 renamed max_seq_length -> max_length and folded warmup_ratio into warmup_steps.
     params = inspect.signature(SFTConfig.__init__).parameters
     config["max_length" if "max_length" in params else "max_seq_length"] = args.max_seq
+    config["warmup_ratio" if "warmup_ratio" in params else "warmup_steps"] = 0.03
     logging.info("about %d optimizer steps", steps)
     trainer = SFTTrainer(model=model, tokenizer=tokenizer,
                          train_dataset=datasets["train"], eval_dataset=datasets["val"],
