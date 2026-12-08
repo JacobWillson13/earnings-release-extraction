@@ -4,7 +4,9 @@
    are merged so each number is one token.
 2. trim_release: keep the headline narrative plus only the tables that mention revenue,
    net income or per-share results, up to a character budget. This cuts a typical release
-   from tens of thousands of characters to a few thousand.
+   from tens of thousands of characters to a few thousand. Each kept table carries the
+   scale note that applies to it ("(in thousands, except per share data)"), which often sits
+   on its own line above the table rather than inside it.
 3. value_in_text: does a labeled number appear in the text at any common reporting scale?
    Used by filter 7 so the model is never trained to extract a number that isn't there.
 """
@@ -27,6 +29,11 @@ KEYWORDS = re.compile(
     r"revenue|net sales|total sales|sales revenue|net income|net loss|net earnings|"
     r"per share|diluted|earnings \(loss\)", re.IGNORECASE)
 HEADLINE_CHARS = 1500
+# A line that states the unit of the numbers below it. Searched in short lines only, so a
+# sentence that happens to contain "in millions" is not mistaken for a table caption.
+SCALE_NOTE = re.compile(r"in\s+thousands|in\s+millions|in\s+billions|\(\s*thousands|\(\s*millions|"
+                        r"\$\s*000|\b000'?s\b|\(000\)", re.IGNORECASE)
+SCALE_NOTE_MAX_CHARS = 200
 DEFAULT_BUDGET_CHARS = 10_000          # about 2,500 tokens
 _WS = re.compile(r"[ \t   ]+")
 
@@ -92,13 +99,24 @@ def trim_release(text: str, budget_chars: int = DEFAULT_BUDGET_CHARS) -> tuple[s
     prose = "\n".join(c for k, c in blocks if k == "prose")
     headline = prose[:HEADLINE_CHARS]
     parts, used, kept = [headline], len(headline), 0
+    last_note = None                    # most recent scale-note line seen so far in the release
     for kind, content in blocks:
-        if kind != "table" or not KEYWORDS.search(content):
+        notes = [ln.strip() for ln in content.splitlines()
+                 if len(ln) <= SCALE_NOTE_MAX_CHARS and SCALE_NOTE.search(ln)]
+        if kind == "prose" or not KEYWORDS.search(content):
+            last_note = notes[-1] if notes else last_note
             continue
-        if used + len(content) > budget_chars and kept > 0:
+        # The budget counts table text only, so adding a note never pushes a table out:
+        # the same tables are kept as without notes, and the note lines come on top.
+        table_chars = len(content)
+        if notes:
+            last_note = notes[-1]           # the table states its own scale; nothing to add
+        elif last_note:
+            content = f"{last_note}\n{content}"
+        if used + table_chars > budget_chars and kept > 0:
             break
         parts.append(content)
-        used += len(content) + 2
+        used += table_chars + 2
         kept += 1
     return "\n\n".join(parts).strip(), kept
 
