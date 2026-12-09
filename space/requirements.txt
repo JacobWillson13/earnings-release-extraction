@@ -1,0 +1,9 @@
+gradio>=5.0
+spaces
+torch>=2.6
+transformers>=5.0
+peft>=0.15
+accelerate>=1.0
+gcsfs>=2024.6
+beautifulsoup4>=4.12
+lxml>=5.0

@@ -11,3 +11,5 @@ derby.log
 *.zip
 *.parquet
 .ipynb_checkpoints/
+runs/
+unsloth_compiled_cache/
