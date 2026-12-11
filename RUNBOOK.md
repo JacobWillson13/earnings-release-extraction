@@ -20,9 +20,9 @@ gcloud storage buckets create gs://YOUR_BUCKET --location=us-east1 --uniform-buc
 
 ```bash
 unzip earnings-release-extraction.zip && cd earnings-release-extraction
-uv sync --extra spark --extra dev
+uv sync --extra spark --extra dev --extra notebooks
 cp .env.example .env        # set SEC_USER_AGENT, DATA_ROOT=gs://YOUR_BUCKET/ere, GCP_PROJECT
-uv run pytest -q            # 19 tests, about 15 s (one starts a local Spark)
+uv run pytest -q            # 37 tests, about 20 s (one starts a local Spark)
 ```
 
 ### 2. Land the bulk archives
@@ -102,14 +102,13 @@ Uploading 122,800 small files to GCS runs at about one object per second (about 
 So the raw releases are packed byte-for-byte into ~60 Parquet files first. The per-file tree
 stays on the Corsair as the crawl's landing zone; the cloud copy of the raw data is the packed Parquet.
 
-Run steps 1 to 5 with `DATA_ROOT` still set to the LOCAL folder (`/home/jake/ere-data`).
+Run steps 1 to 5 with `DATA_ROOT` still set to the LOCAL folder (`~/ere-data`).
 
 ```bash
 # 1. New code
 cd ~/earnings-release-extraction
-unzip -o ~/Downloads/earnings-release-extraction.zip -d ~
-uv sync --extra spark --extra dev
-grep DATA_ROOT .env                                  # must still be /home/jake/ere-data
+uv sync --extra spark --extra dev --extra notebooks
+grep DATA_ROOT .env                                  # must still be ~/ere-data (or $HOME/ere-data)
 
 # 2. Remove the small files the slow upload already put in the bucket (deletes are free)
 gcloud storage rm -r gs://jw-ere-dsa508/ere/raw/filings/8k
@@ -126,16 +125,16 @@ gcloud storage rsync -r -x '^raw/filings/8k/' ~/ere-data gs://jw-ere-dsa508/ere
 gcloud storage ls gs://jw-ere-dsa508/ere/raw/releases | wc -l     # matches the shard count printed in step 4
 ```
 
-Then switch `.env` to the bucket and run the Spark jobs against it:
+Then switch `.env` to the bucket and run the Spark jobs against it (do NOT pass `--work-dir`; let each run default to a fresh temp dir so `read_parquet` never reuses a stale `stage-*` cache):
 
 ```bash
 sed -i 's#^DATA_ROOT=.*#DATA_ROOT=gs://jw-ere-dsa508/ere#' .env
 sed -i 's#^GCP_PROJECT=.*#GCP_PROJECT=ere-dsa508-jw#' .env
-uv run ere-curate --work-dir ~/ere-work     # PySpark: parse, label, filters 1-8, counts table
-uv run ere-split --work-dir ~/ere-work      # train/test Parquet in gs://jw-ere-dsa508/ere/splits/
+uv run ere-curate                           # PySpark: parse, label, filters 1-8, counts table
+uv run ere-split                            # train/test Parquet in gs://jw-ere-dsa508/ere/splits/
 ```
 
-`ere-curate` stages the Parquet it reads in `--work-dir` (no Spark GCS connector needed) and writes
+`ere-curate` stages the Parquet it reads in a fresh temporary directory (unless `SPARK_GCS_CONNECTOR_JAR` is set) and writes
 `curated/releases`, `curated/removed` and `curated/curation_report.md` back to the bucket.
 If short on time, add `--no-near-dup` (cut rule).
 
@@ -153,8 +152,8 @@ One GPU job at a time. Run everything from the repo folder so `.env` is picked u
 
 ```bash
 cd ~/earnings-release-extraction
-uv run ere-eval predict --system regex --name regex
-uv run ere-eval score regex
+uv run ere-eval predict --system regex --name regex-v2
+uv run ere-eval score regex-v2
 ```
 
 This is the first look at the scorer on real data. Expect a low record accuracy; the point is
@@ -195,15 +194,19 @@ Those set the batch size and how long the 1k/4k/16k runs will take.
 
 ### 5. Full runs (after the smoke tests look right)
 
+Download each `gs://` adapter into its own fresh local folder first (`infer.py` caches remote adapters by last path component, so passing `.../lora-*/adapter` directly would collide on `/tmp/ere-adapters/adapter`):
+
 ```bash
 ere-eval predict --system hf --name base-e4b --batch-size 4 2>&1 | tee ~/eval-base.log
 ere-train --n 1000  --name lora-1k  2>&1 | tee ~/train-1k.log
 ere-train --n 4000  --name lora-4k  2>&1 | tee ~/train-4k.log
 ere-train --n 16000 --name lora-16k 2>&1 | tee ~/train-16k.log
-ere-eval predict --system hf --name lora-1k  --adapter gs://jw-ere-dsa508/ere/models/lora-1k/adapter
-ere-eval predict --system hf --name lora-4k  --adapter gs://jw-ere-dsa508/ere/models/lora-4k/adapter
-ere-eval predict --system hf --name lora-16k --adapter gs://jw-ere-dsa508/ere/models/lora-16k/adapter
-ere-eval score regex base-e4b lora-1k lora-4k lora-16k
+for run in lora-1k lora-4k lora-16k; do
+  mkdir -p /tmp/ere-eval-$run
+  gcloud storage cp -r "gs://jw-ere-dsa508/ere/models/$run/adapter/*" "/tmp/ere-eval-$run/"
+  ere-eval predict --system hf --name "$run" --adapter "/tmp/ere-eval-$run" --batch-size 4
+done
+ere-eval score base-e4b lora-1k lora-4k lora-16k regex-v2
 ```
 
 `predict` resumes if interrupted: rerun the same command.

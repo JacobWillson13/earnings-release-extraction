@@ -1,6 +1,6 @@
 # Error Analysis: `lora-16k` on Test Split (n = 1,316)
 
-Under the frozen evaluation metric ([METRIC.md](file:///home/jake/earnings-release-extraction/METRIC.md)), `lora-16k` achieves **94.8% record accuracy** (1,247 / 1,316 correct; **69 failures**) across 381 unseen test companies, up **+43.0 pp** over `base-e4b` (51.7%) and **+62.1 pp** over `regex-v2` (32.7%).
+Under the frozen evaluation metric ([METRIC.md](../METRIC.md)), `lora-16k` achieves **94.8% record accuracy** (1,247 / 1,316 correct; **69 failures**) across 381 unseen test companies, up **+43.0 pp** over `base-e4b` (51.7%) and **+62.1 pp** over `regex-v2` (32.7%).
 
 ## 1. Failure Counts by Field
 
