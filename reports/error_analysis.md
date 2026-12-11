@@ -86,11 +86,26 @@ Every wrong `revenue` (31) and `net_income` (37) prediction (68 field errors acr
 - **`other` — `revenue` (12):** 5 model component-vs-`Revenues`-total misses (Icahn ×3, SM Energy, CNX Resources); 1 specialty-lender gross vs net interest (Advanced Flower Capital); 3 pre-revenue biotech `Federal grants` predicted as `0` (Ensysce ×3); 1 Q4 absent from full-year-only release (`pred = 0`, Lipocine Q4); 2 fragmented HTML / wrong bullet (LifeMD share count, FiEE final).
 - **`other` — `net_income` (30):** 17 `ProfitLoss`-fallback NCI concept splits (Qnity ×4, Sunoco LP Q1–Q3 ×3, Citius ×3, BridgeBio ×3, Getty Images ×2, Alarm.com, Restaurant Brands Intl LP); 8 `NetIncomeLoss` before-preferred-dividends vs attributable-to-common (CSP ×2, ContextLogic, Grown Rogue, LifeMD, Sunoco LP Q4, BillionToOne, Corcept); 1 consolidated vs HTML-split attributable row (Block); 1 Mexico JV EBITDA table (Petco Q4); 3 Q4-absent / ungrounded fallback (Lipocine Q4, Actelis Q4, Ensysce Q4).
 
-## 6. XBRL Concept Distribution in Training & Test Data (Label-Noise Scale)
+## 6. Measured Label-Noise Rate in Training & Test Data (`curated/facts`)
 
-From `curated/releases` restricted to `splits/train` (n = 53,259) and `splits/test` (n = 1,316):
+Cross-checking each labeled record in `curated/releases` against `curated/facts` for the same filing/period (10-Q quarter or 10-K derived Q4):
 
-| Metric | XBRL Concept | Train Count (%) | Test Count (%) |
+| Label Concept Check (Same Filing & Period in `curated/facts`) | Train (n = 53,259) | Test (n = 1,316) |
+|---|---:|---:|
+| `RevenueFromContractWithCustomerExcludingAssessedTax` label used | 38,433 (72.16% concept usage) | 946 (71.88% concept usage) |
+| ↳ Also has a `Revenues` fact in the same filing/period | 4,097 (10.66% of ASC 606) | 78 (8.25% of ASC 606) |
+| ↳ **`Revenues` differs from label by > 0.5% (measured revenue label-noise rate)** | **1,234 (2.32% of train; 3.21% of ASC 606)** | **25 (1.90% of test; 2.64% of ASC 606)** |
+| `ProfitLoss` label used (`NetIncomeLoss` absent in same filing/period) | 2,238 (4.20% concept usage) | 55 (4.18% concept usage) |
+| ↳ Also has `NetIncomeLoss` in the same filing/period | 0 (0.00%) | 0 (0.00%) |
+| ↳ Also has `NetIncomeLossAvailableToCommonStockholdersBasic` | 1,368 (61.13% of `ProfitLoss`) | 40 (72.73% of `ProfitLoss`) |
+| ↳ **`AvailableToCommon` differs from `ProfitLoss` by > 0.5% (measured NCI-split rate)** | **740 (1.39% of train; 33.07% of `ProfitLoss`)** | **16 (1.22% of test; 29.09% of `ProfitLoss`)** |
+
+**Sanity check:** In test, **25** `RevenueFromContractWithCustomerExcludingAssessedTax` records have a `Revenues` fact differing by >0.5% (including 16 of the 17 audited segment-tag `lora-16k` failures; the 17th, Aligos Therapeutics, had no `Revenues` fact). On net income, `ProfitLoss` is only chosen when `NetIncomeLoss` is absent (0 / 2,238 train and 0 / 55 test have `NetIncomeLoss`), and **16 / 55** test `ProfitLoss` records differ from `NetIncomeLossAvailableToCommonStockholdersBasic` by >0.5% (matching 13 of the 17 audited `ProfitLoss` failures; the other 4 are limited partnerships). Overall measured concept-priority noise is ~2.3% (revenue) and ~1.4% (net income NCI fallback) in train, closely matching test (1.9% and 1.2%).
+
+<details>
+<summary>Context only — XBRL concept usage, not error rate (curated/releases)</summary>
+
+| Metric | XBRL Concept | Train Count (% usage) | Test Count (% usage) |
 |---|---|---:|---:|
 | `revenue_concept` | `RevenueFromContractWithCustomerExcludingAssessedTax` | 38,433 (72.16%) | 946 (71.88%) |
 | `revenue_concept` | `Revenues` | 10,410 (19.55%) | 269 (20.44%) |
@@ -99,7 +114,7 @@ From `curated/releases` restricted to `splits/train` (n = 53,259) and `splits/te
 | `net_income_concept` | `ProfitLoss` | 2,238 (4.20%) | 55 (4.18%) |
 | `net_income_concept` | `NetIncomeLossAvailableToCommonStockholdersBasic` | 358 (0.67%) | 7 (0.53%) |
 
-Both splits share nearly identical XBRL tag mixes. For `net_income`, 95.1% of training records teach the `NetIncomeLoss` (attributable-to-parent) convention, while 4.2% fall back to `ProfitLoss` (consolidated incl. NCI) — explaining why 17 of the 55 `ProfitLoss` test records (30.9%) show a parent-vs-consolidated mismatch. For `revenue`, 72.2% of train and 71.9% of test use `RevenueFromContractWithCustomerExcludingAssessedTax`; for single-stream companies this equals total revenue, but for multi-stream companies (e.g., GM, Paychex, Helmerich & Payne, Sarepta) it captures only the ASC 606 contract subset.
+</details>
 
 ## 7. Known Pipeline Limitations (Documented, Not Fixed)
 
