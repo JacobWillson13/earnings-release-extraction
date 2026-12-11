@@ -4,7 +4,7 @@ emoji: 📊
 colorFrom: blue
 colorTo: green
 sdk: gradio
-sdk_version: 5.23.0
+sdk_version: 6.33.0
 app_file: app.py
 suggested_hardware: zero-a10g
 pinned: false
