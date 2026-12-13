@@ -8,6 +8,11 @@ This project fine-tunes Gemma 4 E4B with QLoRA to extract six structured GAAP fi
 - **Fine-Tuned LoRA Adapter (`lora-16k`):** https://huggingface.co/Jakewillson/ere-gemma4-e4b-lora16k ([model card](reports/model_card.md))
 - **Public Data & Artifacts Bucket (GCS, public-read):** `gs://jw-ere-dsa508/ere` — e.g. [evaluation report (`eval/report.md`)](https://storage.googleapis.com/jw-ere-dsa508/ere/eval/report.md), [curation report (`curated/curation_report.md`)](https://storage.googleapis.com/jw-ere-dsa508/ere/curated/curation_report.md), and [adapter config (`models/lora-16k/adapter/adapter_config.json`)](https://storage.googleapis.com/jw-ere-dsa508/ere/models/lora-16k/adapter/adapter_config.json).
 
+
+**Live demo:** on a release printed in thousands, the base model drops the scale and the adapter gets it right.
+
+![Live Space on the Wiley release](reports/figures/space_live_wiley.png)
+
 ## Test Set Results (`n = 1,316`, 381 Unseen Companies)
 
 Evaluated under the frozen metric in [METRIC.md](METRIC.md) (greedy decoding, `do_sample=False`). Record-level 95% CIs use 2,000 resamples over records (`src/ere/scoring.py`); supplementary company-clustered 95% CIs resample the 381 test companies (`cik`) with replacement across 10,000 resamples (`seed=0`).
@@ -22,6 +27,9 @@ Evaluated under the frozen metric in [METRIC.md](METRIC.md) (greedy decoding, `d
 
 - **Primary paired gain (`base-e4b -> lora-16k`):** **+43.0 pp** (record 95% CI `[+40.3, +45.7]`; company-clustered `[+39.2, +46.9]`).
 
+
+![Record accuracy by system with 95% intervals](reports/figures/eval_learning_curve.png)
+
 ## Pipeline Overview
 
 | Step | What Happens | Command (`RUNBOOK.md`) | Notebook |
@@ -32,6 +40,11 @@ Evaluated under the frozen metric in [METRIC.md](METRIC.md) (greedy decoding, `d
 | **4. Fine-tune** | Unsloth QLoRA (`r=16`, `lr=2e-4`, `max_seq=6144`, 1 epoch) on Gemma 4 E4B at nested 1k / 4k / 16k slices | `ere-train --n 16000 --name lora-16k` | [04_finetune.ipynb](notebooks/DSA508_Project2_Notebook.ipynb) |
 | **5. Evaluate** | Greedy inference on test split, frozen `METRIC.md` scorer, company-clustered bootstrap, error taxonomy, label-noise audit | `ere-eval predict --system hf --name lora-16k --adapter <local_dir>`<br>`ere-eval score base-e4b lora-1k lora-4k lora-16k regex-v2` | [05_evaluate.ipynb](notebooks/DSA508_Project2_Notebook.ipynb) |
 | **6. Serve** | Gradio 6.33.0 app (`space/app.py`) in bf16 (no `bitsandbytes`) on HF ZeroGPU, loading `lora-16k` anonymously from GCS | `ADAPTER_SOURCE=<local_dir> python space/app.py` | [06_serve.ipynb](notebooks/DSA508_Project2_Notebook.ipynb) |
+
+
+![Records removed by each curation filter](reports/figures/filter_funnel.png)
+
+![Training and validation loss for the 1k, 4k and 16k adapters](reports/figures/training_loss_curves.png)
 
 ## Notebooks & Reports
 
