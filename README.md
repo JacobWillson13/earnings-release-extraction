@@ -26,21 +26,21 @@ Evaluated under the frozen metric in [METRIC.md](METRIC.md) (greedy decoding, `d
 
 | Step | What Happens | Command (`RUNBOOK.md`) | Notebook |
 |---|---|---|---|
-| **1. Land** | Download SEC bulk `submissions.zip` & `companyfacts.zip`, build Item 2.02 index (`2020-01-02`–`2026-12-03`), crawl EX-99.1 / 8-K bodies, pack raw shards | `uv run ere-land-bulk`<br>`uv run ere-release-index`<br>`uv run ere-crawl`<br>`uv run ere-pack-raw` | [01_land.ipynb](notebooks/01_land.ipynb) |
-| **2. Curate** | PySpark: flatten XBRL facts (`ere-flatten-facts`), parse & trim HTML tables with scale notes, apply 8 filters (`124,055` → `62,679`), profile splits | `uv run --extra spark ere-flatten-facts`<br>`uv run ere-curate` | [02_curate.ipynb](notebooks/02_curate.ipynb) |
-| **3. Split** | Deterministic company (`cik`) + last-365-days split (`53,259` train / `1,316` test; `8,104` older test-company filings dropped; 0 leakage) | `uv run ere-split` | [03_split.ipynb](notebooks/03_split.ipynb) |
-| **4. Fine-tune** | Unsloth QLoRA (`r=16`, `lr=2e-4`, `max_seq=6144`, 1 epoch) on Gemma 4 E4B at nested 1k / 4k / 16k slices | `ere-train --n 16000 --name lora-16k` | [04_finetune.ipynb](notebooks/04_finetune.ipynb) |
-| **5. Evaluate** | Greedy inference on test split, frozen `METRIC.md` scorer, company-clustered bootstrap, error taxonomy, label-noise audit | `ere-eval predict --system hf --name lora-16k --adapter <local_dir>`<br>`ere-eval score base-e4b lora-1k lora-4k lora-16k regex-v2` | [05_evaluate.ipynb](notebooks/05_evaluate.ipynb) |
-| **6. Serve** | Gradio 6.33.0 app (`space/app.py`) in bf16 (no `bitsandbytes`) on HF ZeroGPU, loading `lora-16k` anonymously from GCS | `ADAPTER_SOURCE=<local_dir> python space/app.py` | [06_serve.ipynb](notebooks/06_serve.ipynb) |
+| **1. Land** | Download SEC bulk `submissions.zip` & `companyfacts.zip`, build Item 2.02 index (`2020-01-02`–`2026-12-03`), crawl EX-99.1 / 8-K bodies, pack raw shards | `uv run ere-land-bulk`<br>`uv run ere-release-index`<br>`uv run ere-crawl`<br>`uv run ere-pack-raw` | [01_land.ipynb](notebooks/DSA508_Project2_Notebook.ipynb) |
+| **2. Curate** | PySpark: flatten XBRL facts (`ere-flatten-facts`), parse & trim HTML tables with scale notes, apply 8 filters (`124,055` → `62,679`), profile splits | `uv run --extra spark ere-flatten-facts`<br>`uv run ere-curate` | [02_curate.ipynb](notebooks/DSA508_Project2_Notebook.ipynb) |
+| **3. Split** | Deterministic company (`cik`) + last-365-days split (`53,259` train / `1,316` test; `8,104` older test-company filings dropped; 0 leakage) | `uv run ere-split` | [03_split.ipynb](notebooks/DSA508_Project2_Notebook.ipynb) |
+| **4. Fine-tune** | Unsloth QLoRA (`r=16`, `lr=2e-4`, `max_seq=6144`, 1 epoch) on Gemma 4 E4B at nested 1k / 4k / 16k slices | `ere-train --n 16000 --name lora-16k` | [04_finetune.ipynb](notebooks/DSA508_Project2_Notebook.ipynb) |
+| **5. Evaluate** | Greedy inference on test split, frozen `METRIC.md` scorer, company-clustered bootstrap, error taxonomy, label-noise audit | `ere-eval predict --system hf --name lora-16k --adapter <local_dir>`<br>`ere-eval score base-e4b lora-1k lora-4k lora-16k regex-v2` | [05_evaluate.ipynb](notebooks/DSA508_Project2_Notebook.ipynb) |
+| **6. Serve** | Gradio 6.33.0 app (`space/app.py`) in bf16 (no `bitsandbytes`) on HF ZeroGPU, loading `lora-16k` anonymously from GCS | `ADAPTER_SOURCE=<local_dir> python space/app.py` | [06_serve.ipynb](notebooks/DSA508_Project2_Notebook.ipynb) |
 
 ## Notebooks & Reports
 
-- [notebooks/01_land.ipynb](notebooks/01_land.ipynb) — Raw SEC archive sizes, release index counts, exhibit/body crawl manifests, packed Parquet shards.
-- [notebooks/02_curate.ipynb](notebooks/02_curate.ipynb) — XBRL fact flattening, 8-filter curation funnel, PySpark profile tables & figures.
-- [notebooks/03_split.ipynb](notebooks/03_split.ipynb) — Zero-leakage assertions, `SCALE_NOTE` coverage, train vs. test sector/period checks.
-- [notebooks/04_finetune.ipynb](notebooks/04_finetune.ipynb) — QLoRA hyperparameters, token length stats, train/validation loss curves across 1k/4k/16k.
-- [notebooks/05_evaluate.ipynb](notebooks/05_evaluate.ipynb) — Frozen test metrics, company-clustered CIs, 69-record error analysis, measured XBRL label noise.
-- [notebooks/06_serve.ipynb](notebooks/06_serve.ipynb) — bf16 vs. 4-bit parity check, live ZeroGPU `gradio_client` tests & screenshots.
+- [notebooks/DSA508_Project2_Notebook.ipynb](notebooks/DSA508_Project2_Notebook.ipynb) — Raw SEC archive sizes, release index counts, exhibit/body crawl manifests, packed Parquet shards.
+- [notebooks/DSA508_Project2_Notebook.ipynb](notebooks/DSA508_Project2_Notebook.ipynb) — XBRL fact flattening, 8-filter curation funnel, PySpark profile tables & figures.
+- [notebooks/DSA508_Project2_Notebook.ipynb](notebooks/DSA508_Project2_Notebook.ipynb) — Zero-leakage assertions, `SCALE_NOTE` coverage, train vs. test sector/period checks.
+- [notebooks/DSA508_Project2_Notebook.ipynb](notebooks/DSA508_Project2_Notebook.ipynb) — QLoRA hyperparameters, token length stats, train/validation loss curves across 1k/4k/16k.
+- [notebooks/DSA508_Project2_Notebook.ipynb](notebooks/DSA508_Project2_Notebook.ipynb) — Frozen test metrics, company-clustered CIs, 69-record error analysis, measured XBRL label noise.
+- [notebooks/DSA508_Project2_Notebook.ipynb](notebooks/DSA508_Project2_Notebook.ipynb) — bf16 vs. 4-bit parity check, live ZeroGPU `gradio_client` tests & screenshots.
 - [reports/error_analysis.md](reports/error_analysis.md) — Detailed breakdown of all 69 `lora-16k` failures, model-vs-label audit, and pipeline limitations.
 - [reports/model_card.md](reports/model_card.md) — Model card for `Jakewillson/ere-gemma4-e4b-lora16k`.
 - [reports/final_numbers.md](reports/final_numbers.md) — Single reference sheet of verified project metrics with exact source files/commands.

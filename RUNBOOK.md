@@ -92,7 +92,7 @@ sudo curl -L -o /opt/spark-jars/gcs-connector-hadoop3-latest.jar \
 echo 'SPARK_GCS_CONNECTOR_JAR=/opt/spark-jars/gcs-connector-hadoop3-latest.jar' >> .env
 ```
 
-Then run the first cell block of `notebooks/02_curate.ipynb`. This connector setup has not been
+Then run the first cell block of `notebooks/DSA508_Project2_Notebook.ipynb`. This connector setup has not been
 tested on the DGX Spark (ARM64). If it fights you past noon, fall back to Dataproc Serverless
 for the curation job, as the plan says.
 
